@@ -1,23 +1,62 @@
 package rescue;
 
 public class RescueIncident {
-    private final String incidentId;
+    // The manager assigns the ID when it accepts the report.
+    private String incidentId;
+    private final String condition;
+    private final int animalCount;
+    private final boolean immediateDanger;
+    private final String environmentalRisk;
+    private final String requiredSkills;
+    private final String requiredEquipment;
+    private final String reporterContact;
     private final String animalType;
     private final String location;
     private IncidentStatus status;
     private RescueTeam assignedTeam;
 
     public RescueIncident(String incidentId, String animalType, String location) {
-        this.incidentId = incidentId;
+        this(animalType, location, "Displaced", 1, false, "Low", "None", "None", "Unknown");
+        registerWithId(incidentId);
+    }
+
+    public RescueIncident(String animalType, String location, String condition, int animalCount,
+                         boolean immediateDanger, String environmentalRisk, String requiredSkills,
+                         String requiredEquipment, String reporterContact) {
+        if (animalCount < 1) {
+            throw new IllegalArgumentException("Animal count must be at least 1.");
+        }
+        this.condition = condition;
+        this.animalCount = animalCount;
+        this.immediateDanger = immediateDanger;
+        this.environmentalRisk = environmentalRisk;
+        this.requiredSkills = requiredSkills;
+        this.requiredEquipment = requiredEquipment;
+        this.reporterContact = reporterContact;
         this.animalType = animalType;
         this.location = location;
         status = IncidentStatus.PENDING_ASSIGNMENT;
+    }
+
+    void registerWithId(String id) {
+        if (incidentId != null || id == null || id.isBlank()) {
+            throw new IllegalArgumentException("A report needs one permanent ID.");
+        }
+        incidentId = id;
+    }
+
+    public String getDetails() {
+        return getSummary() + "\nCondition: " + condition + " | Animals: " + animalCount
+                + " | Immediate danger: " + immediateDanger + " | Risk: " + environmentalRisk
+                + "\nSkills: " + requiredSkills + " | Equipment: " + requiredEquipment
+                + " | Reporter contact: " + reporterContact;
     }
 
     public void assignTo(RescueTeam team) {
         if (team == null || status != IncidentStatus.PENDING_ASSIGNMENT) {
             throw new IllegalStateException("Assignment needs a team and a pending incident.");
         }
+        team.recordAssignment();
         assignedTeam = team;
         status = IncidentStatus.ASSIGNED;
     }

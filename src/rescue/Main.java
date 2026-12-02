@@ -1,73 +1,158 @@
 package rescue;
 
-import java.util.ArrayList;
+import java.util.NoSuchElementException;
 import java.util.Scanner;
 
 public class Main {
     public static void main(String[] args) {
+        IncidentManager manager = new IncidentManager();
         RescueTeam team = new RescueTeam("T01", "Colombo");
-        RescueIncident first = new RescueIncident("R001", "Bird", "Colombo Fort");
-        first.assignTo(team);
-
-        ArrayList<RescueIncident> incidents = new ArrayList<>();
-        incidents.add(first);
-        incidents.add(new RescueIncident("R002", "Reptile", "Borella"));
-
+        StaffUser member = team.addMember("M01", "Ravi");
         StaffUser coordinator = new RescueCoordinator("C01", "Nila");
-        StaffUser member = new RescueTeamMember("M01", "Ravi", team);
+        manager.registerTeam(team);
+
+        // Sample reports use the same registration path as reports typed in the menu.
+        RescueIncident first = new RescueIncident("Bird", "Colombo Fort", "Injured", 1,
+                false, "Medium", "Handling", "Carrier", "Demo reporter A");
+        manager.reportIncident(first);
+        first.assignTo(team);
+        manager.reportIncident(new RescueIncident("Reptile", "Borella", "Displaced", 1,
+                false, "Low", "Handling", "None", "Demo reporter B"));
 
         try (Scanner input = new Scanner(System.in)) {
-            boolean running = true;
-            while (running) {
+            while (true) {
                 System.out.println("\nUrban Wildlife Rescue");
-                System.out.println("1. View sample incidents");
-                System.out.println("2. Check who can update an incident");
+                System.out.println("1. View incidents\n2. Check who can update an incident");
+                System.out.println("3. Report incident\n4. Look up incident by ID");
+                System.out.println("5. Register team\n6. View teams");
                 System.out.println("0. Exit");
-                if (!input.hasNextLine()) {
-                    break;
-                }
-                String choice = input.nextLine().trim();
-                switch (choice) {
+                switch (text(input, "Choice")) {
                     case "1":
-                        for (RescueIncident incident : incidents) {
+                        for (RescueIncident incident : manager.getIncidents()) {
                             System.out.println(incident.getSummary());
                         }
                         break;
                     case "2":
-                        System.out.print("Incident ID: ");
-                        if (!input.hasNextLine()) {
-                            return;
-                        }
-                        RescueIncident selected = findIncident(incidents, input.nextLine().trim());
-                        if (selected == null) {
-                            System.out.println("Incident not found.");
-                        } else {
+                        RescueIncident selected = lookup(input, manager);
+                        if (selected != null) {
                             showPermission(coordinator, selected);
                             showPermission(member, selected);
                         }
                         break;
-                    case "0":
-                        running = false;
+                    case "3":
+                        report(input, manager);
                         break;
+                    case "4":
+                        RescueIncident found = lookup(input, manager);
+                        if (found != null) {
+                            System.out.println(found.getDetails());
+                        }
+                        break;
+                    case "5":
+                        registerTeam(input, manager);
+                        break;
+                    case "6":
+                        for (RescueTeam registered : manager.getTeams()) {
+                            System.out.println(registered.getDetails());
+                        }
+                        break;
+                    case "0":
+                        return;
                     default:
-                        System.out.println("Choose 1, 2 or 0.");
+                        System.out.println("Choose an option from the menu.");
                 }
             }
+        } catch (NoSuchElementException endOfInput) {
+            // Closing the console halfway through a form discards the unfinished record.
+            System.out.println("Input closed.");
         }
     }
 
-    private static RescueIncident findIncident(ArrayList<RescueIncident> incidents, String id) {
-        for (RescueIncident incident : incidents) {
-            if (incident.getIncidentId().equalsIgnoreCase(id)) {
-                return incident;
-            }
+    private static RescueIncident lookup(Scanner input, IncidentManager manager) {
+        RescueIncident incident = manager.viewIncident(text(input, "Incident ID"));
+        if (incident == null) {
+            System.out.println("Incident not found.");
         }
-        return null;
+        return incident;
     }
 
     private static void showPermission(StaffUser user, RescueIncident incident) {
-        // Java chooses the implementation belonging to the actual staff object.
-        System.out.println(user.getUserId() + " " + user.getName()
-                + " can update " + incident.getIncidentId() + ": " + user.canUpdate(incident));
+        // Same call, different rule: Java chooses the method for the actual staff role.
+        System.out.println(user.getUserId() + " " + user.getName() + " can update "
+                + incident.getIncidentId() + ": " + user.canUpdate(incident));
+    }
+
+    private static void report(Scanner input, IncidentManager manager) {
+        String animal = choose(input, "Animal type", "Bird", "Reptile", "Mammal", "Amphibian",
+                "Fish", "Invertebrate");
+        String location = text(input, "Location");
+        String condition = choose(input, "Condition", "Injured", "Trapped", "Displaced", "Abandoned");
+        int count = positiveNumber(input, "Number of animals");
+        boolean danger = choose(input, "Immediate danger", "Yes", "No").equals("Yes");
+        String risk = choose(input, "Environmental risk", "Low", "Medium", "High");
+        String skills = text(input, "Required skills (or None)");
+        String equipment = text(input, "Required equipment (or None)");
+        String contact = text(input, "Reporter contact");
+        RescueIncident incident = new RescueIncident(animal, location, condition, count, danger,
+                risk, skills, equipment, contact);
+        System.out.println("Registered incident: " + manager.reportIncident(incident));
+    }
+
+    private static void registerTeam(Scanner input, IncidentManager manager) {
+        String id = text(input, "Team ID");
+        String area = text(input, "Area");
+        int memberCount = positiveNumber(input, "Number of members");
+        String animals = text(input, "Animal categories (comma separated)");
+        String skills = text(input, "Team skills");
+        String equipment = text(input, "Team equipment");
+        boolean onDuty = choose(input, "Available for duty", "Yes", "No").equals("Yes");
+        int capacity = positiveNumber(input, "Maximum simultaneous incidents");
+        RescueTeam team = new RescueTeam(id, area, animals, skills, equipment, onDuty, capacity);
+        for (int i = 1; i <= memberCount; i++) {
+            team.addMember(id + "-M" + i, text(input, "Name of member " + i));
+        }
+        try {
+            manager.registerTeam(team);
+            System.out.println("Registered team: " + id);
+        } catch (IllegalArgumentException duplicate) {
+            System.out.println(duplicate.getMessage());
+        }
+    }
+
+    private static String text(Scanner input, String prompt) {
+        while (true) {
+            System.out.print(prompt + ": ");
+            String value = input.nextLine().trim();
+            if (!value.isEmpty()) {
+                return value;
+            }
+            System.out.println("Please enter a value.");
+        }
+    }
+
+    private static String choose(Scanner input, String prompt, String... options) {
+        while (true) {
+            String answer = text(input, prompt + " (" + String.join("/", options) + ")");
+            for (String option : options) {
+                if (option.equalsIgnoreCase(answer)) {
+                    return option; // Store one consistent spelling, even for lowercase input.
+                }
+            }
+            System.out.println("Please choose one of the listed values.");
+        }
+    }
+
+    private static int positiveNumber(Scanner input, String prompt) {
+        while (true) {
+            try {
+                int number = Integer.parseInt(text(input, prompt));
+                if (number > 0) {
+                    return number;
+                }
+            } catch (NumberFormatException invalidNumber) {
+                // A non-integer follows the same retry path as zero or a negative number.
+            }
+            System.out.println("Enter a positive whole number.");
+        }
     }
 }
