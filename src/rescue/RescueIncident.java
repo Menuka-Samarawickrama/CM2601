@@ -12,6 +12,8 @@ public class RescueIncident {
     private final String reporterContact;
     private final String animalType;
     private final String location;
+    private int priorityScore;
+    private PriorityLevel priorityLevel;
     private IncidentStatus status;
     private RescueTeam assignedTeam;
 
@@ -45,6 +47,35 @@ public class RescueIncident {
         incidentId = id;
     }
 
+    public void setPriority(int score, PriorityLevel level) {
+        priorityScore = score;
+        priorityLevel = level;
+    }
+
+    public int getPriorityScore() {
+        return priorityScore;
+    }
+
+    public String getCondition() {
+        return condition;
+    }
+
+    public int getAnimalCount() {
+        return animalCount;
+    }
+
+    public boolean isImmediateDanger() {
+        return immediateDanger;
+    }
+
+    public String getEnvironmentalRisk() {
+        return environmentalRisk;
+    }
+
+    public IncidentStatus getStatus() {
+        return status;
+    }
+
     public String getDetails() {
         return getSummary() + "\nCondition: " + condition + " | Animals: " + animalCount
                 + " | Immediate danger: " + immediateDanger + " | Risk: " + environmentalRisk
@@ -71,6 +102,7 @@ public class RescueIncident {
     }
 
     public String getSummary() {
-        return incidentId + " | " + animalType + " | " + location + " | " + status;
+        return incidentId + " | " + animalType + " | " + location + " | " + status
+                + " | Priority: " + priorityLevel + " (" + priorityScore + ")";
     }
 }

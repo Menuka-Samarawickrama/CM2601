@@ -25,6 +25,7 @@ public class Main {
                 System.out.println("1. View incidents\n2. Check who can update an incident");
                 System.out.println("3. Report incident\n4. Look up incident by ID");
                 System.out.println("5. Register team\n6. View teams");
+                System.out.println("7. View pending incidents by priority");
                 System.out.println("0. Exit");
                 switch (text(input, "Choice")) {
                     case "1":
@@ -54,6 +55,11 @@ public class Main {
                     case "6":
                         for (RescueTeam registered : manager.getTeams()) {
                             System.out.println(registered.getDetails());
+                        }
+                        break;
+                    case "7":
+                        for (RescueIncident pending : manager.listPendingByPriority()) {
+                            System.out.println(pending.getSummary());
                         }
                         break;
                     case "0":
@@ -96,6 +102,7 @@ public class Main {
         RescueIncident incident = new RescueIncident(animal, location, condition, count, danger,
                 risk, skills, equipment, contact);
         System.out.println("Registered incident: " + manager.reportIncident(incident));
+        System.out.println(incident.getSummary());
     }
 
     private static void registerTeam(Scanner input, IncidentManager manager) {
