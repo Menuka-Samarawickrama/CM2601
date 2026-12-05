@@ -2,6 +2,7 @@ package rescue;
 
 import java.util.NoSuchElementException;
 import java.util.Scanner;
+import java.util.List;
 
 public class Main {
     public static void main(String[] args) {
@@ -15,7 +16,7 @@ public class Main {
         RescueIncident first = new RescueIncident("Bird", "Colombo Fort", "Injured", 1,
                 false, "Medium", "Handling", "Carrier", "Demo reporter A");
         manager.reportIncident(first);
-        first.assignTo(team);
+        manager.assignTeam(first.getIncidentId(), team.getTeamId());
         manager.reportIncident(new RescueIncident("Reptile", "Borella", "Displaced", 1,
                 false, "Low", "Handling", "None", "Demo reporter B"));
 
@@ -26,8 +27,12 @@ public class Main {
                 System.out.println("3. Report incident\n4. Look up incident by ID");
                 System.out.println("5. Register team\n6. View teams");
                 System.out.println("7. View pending incidents by priority");
+                System.out.println("8. Find suitable rescue teams");
+                System.out.println("9. Assign rescue team (coordinator)");
+                System.out.println("10. Update incident status\n11. Generate rescue report");
                 System.out.println("0. Exit");
-                switch (text(input, "Choice")) {
+                String choice = text(input, "Choice");
+                switch (choice) {
                     case "1":
                         for (RescueIncident incident : manager.getIncidents()) {
                             System.out.println(incident.getSummary());
@@ -62,6 +67,17 @@ public class Main {
                             System.out.println(pending.getSummary());
                         }
                         break;
+                    case "8":
+                    case "9":
+                        // Option 8 previews matches; option 9 also lets the coordinator choose.
+                        findTeams(input, manager, choice.equals("9"));
+                        break;
+                    case "10":
+                        update(input, manager, coordinator);
+                        break;
+                    case "11":
+                        System.out.println(manager.generateRescueReport());
+                        break;
                     case "0":
                         return;
                     default:
@@ -71,6 +87,53 @@ public class Main {
         } catch (NoSuchElementException endOfInput) {
             // Closing the console halfway through a form discards the unfinished record.
             System.out.println("Input closed.");
+        }
+    }
+
+    private static void findTeams(Scanner input, IncidentManager manager, boolean assign) {
+        String id = text(input, "Incident ID");
+        try {
+            List<RescueTeam> matches = manager.findSuitableRescueTeams(id);
+            if (matches.isEmpty()) {
+                System.out.println("No suitable team. Incident remains pending.");
+                return;
+            }
+            for (RescueTeam match : matches) {
+                System.out.println(match.getDetails());
+            }
+            if (assign) {
+                String teamId = text(input, "Enter a listed team ID");
+                manager.assignTeam(id, teamId);
+                System.out.println("Assigned " + teamId + " to " + id);
+            }
+        } catch (IllegalArgumentException | IllegalStateException problem) {
+            System.out.println(problem.getMessage());
+        }
+    }
+
+    private static void update(Scanner input, IncidentManager manager, StaffUser coordinator) {
+        String id = text(input, "Incident ID");
+        // Choose a staff identity for the console demo. Each member keeps its team reference.
+        java.util.ArrayList<StaffUser> staff = new java.util.ArrayList<>();
+        staff.add(coordinator);
+        for (RescueTeam team : manager.getTeams()) {
+            staff.addAll(team.getMembers());
+        }
+        for (int i = 0; i < staff.size(); i++) {
+            StaffUser user = staff.get(i);
+            System.out.println((i + 1) + ". " + user.getName() + " (" + user.getUserId() + ")");
+        }
+        int number = positiveNumber(input, "Acting staff number");
+        if (number > staff.size()) {
+            System.out.println("Unknown staff number.");
+            return;
+        }
+        String next = choose(input, "Next status", "IN_PROGRESS", "COMPLETED");
+        try {
+            manager.updateStatus(id, IncidentStatus.valueOf(next), staff.get(number - 1));
+            System.out.println(id + " is now " + next);
+        } catch (IllegalArgumentException | IllegalStateException problem) {
+            System.out.println(problem.getMessage());
         }
     }
 

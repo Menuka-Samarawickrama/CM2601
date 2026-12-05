@@ -76,6 +76,34 @@ public class RescueIncident {
         return status;
     }
 
+    public String getAnimalType() {
+        return animalType;
+    }
+
+    public String getLocation() {
+        return location;
+    }
+
+    public String getRequiredSkills() {
+        return requiredSkills;
+    }
+
+    public String getRequiredEquipment() {
+        return requiredEquipment;
+    }
+
+    void changeStatus(IncidentStatus next) {
+        if (status == IncidentStatus.ASSIGNED && next == IncidentStatus.IN_PROGRESS) {
+            status = next;
+        } else if (status == IncidentStatus.IN_PROGRESS && next == IncidentStatus.COMPLETED) {
+            // Keep the team reference for the report, but free its active slot once.
+            assignedTeam.releaseSlot();
+            status = next;
+        } else {
+            throw new IllegalStateException("Use ASSIGNED -> IN_PROGRESS -> COMPLETED.");
+        }
+    }
+
     public String getDetails() {
         return getSummary() + "\nCondition: " + condition + " | Animals: " + animalCount
                 + " | Immediate danger: " + immediateDanger + " | Risk: " + environmentalRisk
@@ -86,6 +114,9 @@ public class RescueIncident {
     public void assignTo(RescueTeam team) {
         if (team == null || status != IncidentStatus.PENDING_ASSIGNMENT) {
             throw new IllegalStateException("Assignment needs a team and a pending incident.");
+        }
+        if (!team.accepts(this)) {
+            throw new IllegalArgumentException("Team is unavailable, full or missing a requirement.");
         }
         team.recordAssignment();
         assignedTeam = team;
@@ -103,6 +134,7 @@ public class RescueIncident {
 
     public String getSummary() {
         return incidentId + " | " + animalType + " | " + location + " | " + status
-                + " | Priority: " + priorityLevel + " (" + priorityScore + ")";
+                + " | Priority: " + priorityLevel + " (" + priorityScore + ")"
+                + " | Team: " + (assignedTeam == null ? "Unassigned" : assignedTeam.getTeamId());
     }
 }

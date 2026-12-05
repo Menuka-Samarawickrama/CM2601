@@ -1,12 +1,14 @@
 package rescue;
 
 import java.util.ArrayList;
+import java.util.List;
 
 public class IncidentManager {
     // These lists belong to one run of the application. CSV storage comes later.
     private final ArrayList<RescueIncident> incidents = new ArrayList<>();
     private final ArrayList<RescueTeam> teams = new ArrayList<>();
     private final PriorityCalculator calculator = new PriorityCalculator();
+    private final TeamMatcher matcher = new TeamMatcher();
     private int nextIncidentNumber = 1;
 
     public String reportIncident(RescueIncident incident) {
@@ -39,6 +41,58 @@ public class IncidentManager {
             }
         }
         return null;
+    }
+
+    private RescueIncident requireIncident(String id) {
+        RescueIncident incident = viewIncident(id);
+        if (incident == null) {
+            throw new IllegalArgumentException("Incident not found.");
+        }
+        return incident;
+    }
+
+    public List<RescueTeam> findSuitableRescueTeams(String id) {
+        RescueIncident incident = requireIncident(id);
+        if (incident.getStatus() != IncidentStatus.PENDING_ASSIGNMENT) {
+            throw new IllegalStateException("Only pending incidents need an assignment.");
+        }
+        return matcher.findSuitable(incident, teams);
+    }
+
+    public void assignTeam(String id, String teamId) {
+        RescueIncident incident = requireIncident(id);
+        for (RescueTeam team : teams) {
+            if (team.getTeamId().equalsIgnoreCase(teamId)) {
+                // assignTo checks eligibility again because search results can go stale.
+                incident.assignTo(team);
+                return;
+            }
+        }
+        throw new IllegalArgumentException("Team ID not found.");
+    }
+
+    public void updateStatus(String id, IncidentStatus next, StaffUser actor) {
+        RescueIncident incident = requireIncident(id);
+        if (!actor.canUpdate(incident)) {
+            throw new IllegalArgumentException("Only the coordinator or assigned team can update this incident.");
+        }
+        incident.changeStatus(next);
+    }
+
+    public String generateRescueReport() {
+        StringBuilder report = new StringBuilder("Rescue report");
+        for (IncidentStatus status : IncidentStatus.values()) {
+            report.append("\n").append(status);
+            int count = 0;
+            for (RescueIncident incident : incidents) {
+                if (incident.getStatus() == status) {
+                    report.append("\n  ").append(incident.getSummary());
+                    count++;
+                }
+            }
+            report.append("\nTotal: ").append(count).append("\n");
+        }
+        return report.toString();
     }
 
     public void registerTeam(RescueTeam team) {

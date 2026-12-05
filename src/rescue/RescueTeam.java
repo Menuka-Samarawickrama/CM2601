@@ -1,6 +1,9 @@
 package rescue;
 
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Set;
 
 public class RescueTeam {
     private final String teamId;
@@ -35,6 +38,40 @@ public class RescueTeam {
         RescueTeamMember member = new RescueTeamMember(id, name, this);
         members.add(member);
         return member;
+    }
+
+    public int getActiveIncidents() {
+        return activeIncidents;
+    }
+
+    public ArrayList<RescueTeamMember> getMembers() {
+        return new ArrayList<>(members);
+    }
+
+    private Set<String> items(String commaSeparated) {
+        Set<String> result = new HashSet<>();
+        for (String item : commaSeparated.split(",")) {
+            String value = item.trim().toLowerCase(Locale.ROOT);
+            if (!value.isEmpty() && !value.equals("none")) {
+                result.add(value);
+            }
+        }
+        return result;
+    }
+
+    public boolean accepts(RescueIncident incident) {
+        // Match complete items: "carrier bag" alone cannot satisfy "carrier".
+        return availableForDuty && activeIncidents < maxIncidents
+                && items(animalCategories).contains(incident.getAnimalType().toLowerCase(Locale.ROOT))
+                && items(skills).containsAll(items(incident.getRequiredSkills()))
+                && items(equipment).containsAll(items(incident.getRequiredEquipment()));
+    }
+
+    void releaseSlot() {
+        if (activeIncidents == 0) {
+            throw new IllegalStateException("No active assignment to release.");
+        }
+        activeIncidents--;
     }
 
     void recordAssignment() {
