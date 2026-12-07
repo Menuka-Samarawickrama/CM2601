@@ -4,21 +4,32 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class IncidentManager {
-    // These lists belong to one run of the application. CSV storage comes later.
+    // FileManager rebuilds these lists from CSV when the application starts.
     private final ArrayList<RescueIncident> incidents = new ArrayList<>();
     private final ArrayList<RescueTeam> teams = new ArrayList<>();
     private final PriorityCalculator calculator = new PriorityCalculator();
     private final TeamMatcher matcher = new TeamMatcher();
-    private int nextIncidentNumber = 1;
+    private long nextIncidentNumber = 1;
 
     public String reportIncident(RescueIncident incident) {
         String id = String.format(java.util.Locale.ROOT, "R%03d", nextIncidentNumber);
+        restoreIncident(id, incident);
+        return id;
+    }
+
+    void restoreIncident(String id, RescueIncident incident) {
+        if (!id.matches("R[0-9]{3,10}") || viewIncident(id) != null) {
+            throw new IllegalArgumentException("Invalid or duplicate incident ID: " + id);
+        }
+        long number = Long.parseLong(id.substring(1));
+        if (number < 1 || !id.equals(String.format(java.util.Locale.ROOT, "R%03d", number))) {
+            throw new IllegalArgumentException("Invalid incident ID: " + id);
+        }
         int score = calculator.calculateScore(incident);
         incident.registerWithId(id);
         incident.setPriority(score, calculator.classify(score));
         incidents.add(incident);
-        nextIncidentNumber++;
-        return id;
+        nextIncidentNumber = Math.max(nextIncidentNumber, number + 1);
     }
 
     public ArrayList<RescueIncident> listPendingByPriority() {

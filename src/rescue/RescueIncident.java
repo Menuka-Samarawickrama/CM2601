@@ -92,6 +92,18 @@ public class RescueIncident {
         return requiredEquipment;
     }
 
+    void restoreAssignment(IncidentStatus savedStatus, RescueTeam team) {
+        // A finished rescue keeps its team reference but uses no active slot.
+        if ((savedStatus == IncidentStatus.PENDING_ASSIGNMENT) != (team == null)) {
+            throw new IllegalArgumentException("Assignment and incident status disagree.");
+        }
+        if (savedStatus == IncidentStatus.ASSIGNED || savedStatus == IncidentStatus.IN_PROGRESS) {
+            assignTo(team);
+        }
+        assignedTeam = team;
+        status = savedStatus;
+    }
+
     void changeStatus(IncidentStatus next) {
         if (status == IncidentStatus.ASSIGNED && next == IncidentStatus.IN_PROGRESS) {
             status = next;
@@ -136,5 +148,13 @@ public class RescueIncident {
         return incidentId + " | " + animalType + " | " + location + " | " + status
                 + " | Priority: " + priorityLevel + " (" + priorityScore + ")"
                 + " | Team: " + (assignedTeam == null ? "Unassigned" : assignedTeam.getTeamId());
+    }
+
+    public String getReporterContact() {
+        return reporterContact;
+    }
+
+    public RescueTeam getAssignedTeam() {
+        return assignedTeam;
     }
 }

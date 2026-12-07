@@ -1,24 +1,27 @@
 package rescue;
 
+import java.io.IOException;
+import java.nio.file.Path;
 import java.util.NoSuchElementException;
 import java.util.Scanner;
 import java.util.List;
 
 public class Main {
     public static void main(String[] args) {
-        IncidentManager manager = new IncidentManager();
-        RescueTeam team = new RescueTeam("T01", "Colombo");
-        StaffUser member = team.addMember("M01", "Ravi");
-        StaffUser coordinator = new RescueCoordinator("C01", "Nila");
-        manager.registerTeam(team);
+        FileManager files = new FileManager(Path.of("data"));
+        try {
+            run(files);
+        } catch (IOException error) {
+            System.err.println("File error: " + error.getMessage());
+            System.err.println("Check the files in " + Path.of("data").toAbsolutePath());
+        }
+    }
 
-        // Sample reports use the same registration path as reports typed in the menu.
-        RescueIncident first = new RescueIncident("Bird", "Colombo Fort", "Injured", 1,
-                false, "Medium", "Handling", "Carrier", "Demo reporter A");
-        manager.reportIncident(first);
-        manager.assignTeam(first.getIncidentId(), team.getTeamId());
-        manager.reportIncident(new RescueIncident("Reptile", "Borella", "Displaced", 1,
-                false, "Low", "Handling", "None", "Demo reporter B"));
+    private static void run(FileManager files) throws IOException {
+        IncidentManager manager = files.loadRecords();
+        StaffUser coordinator = new RescueCoordinator("C01", "Nila");
+        System.out.println("Loaded " + manager.getTeams().size() + " teams and "
+                + manager.getIncidents().size() + " incidents.");
 
         try (Scanner input = new Scanner(System.in)) {
             while (true) {
@@ -42,11 +45,15 @@ public class Main {
                         RescueIncident selected = lookup(input, manager);
                         if (selected != null) {
                             showPermission(coordinator, selected);
-                            showPermission(member, selected);
+                            for (RescueTeam team : manager.getTeams()) {
+                                for (StaffUser member : team.getMembers()) {
+                                    showPermission(member, selected);
+                                }
+                            }
                         }
                         break;
                     case "3":
-                        report(input, manager);
+                        report(files, input, manager);
                         break;
                     case "4":
                         RescueIncident found = lookup(input, manager);
@@ -55,7 +62,7 @@ public class Main {
                         }
                         break;
                     case "5":
-                        registerTeam(input, manager);
+                        registerTeam(files, input, manager);
                         break;
                     case "6":
                         for (RescueTeam registered : manager.getTeams()) {
@@ -70,13 +77,16 @@ public class Main {
                     case "8":
                     case "9":
                         // Option 8 previews matches; option 9 also lets the coordinator choose.
-                        findTeams(input, manager, choice.equals("9"));
+                        findTeams(files, input, manager, choice.equals("9"));
                         break;
                     case "10":
-                        update(input, manager, coordinator);
+                        update(files, input, manager, coordinator);
                         break;
                     case "11":
-                        System.out.println(manager.generateRescueReport());
+                        String report = manager.generateRescueReport();
+                        System.out.println(report);
+                        files.writeReport(report);
+                        System.out.println("Saved data/rescue-report.txt");
                         break;
                     case "0":
                         return;
@@ -90,7 +100,7 @@ public class Main {
         }
     }
 
-    private static void findTeams(Scanner input, IncidentManager manager, boolean assign) {
+    private static void findTeams(FileManager files, Scanner input, IncidentManager manager, boolean assign) throws IOException {
         String id = text(input, "Incident ID");
         try {
             List<RescueTeam> matches = manager.findSuitableRescueTeams(id);
@@ -104,6 +114,7 @@ public class Main {
             if (assign) {
                 String teamId = text(input, "Enter a listed team ID");
                 manager.assignTeam(id, teamId);
+                files.saveIncidents(manager);
                 System.out.println("Assigned " + teamId + " to " + id);
             }
         } catch (IllegalArgumentException | IllegalStateException problem) {
@@ -111,7 +122,7 @@ public class Main {
         }
     }
 
-    private static void update(Scanner input, IncidentManager manager, StaffUser coordinator) {
+    private static void update(FileManager files, Scanner input, IncidentManager manager, StaffUser coordinator) throws IOException {
         String id = text(input, "Incident ID");
         // Choose a staff identity for the console demo. Each member keeps its team reference.
         java.util.ArrayList<StaffUser> staff = new java.util.ArrayList<>();
@@ -131,6 +142,7 @@ public class Main {
         String next = choose(input, "Next status", "IN_PROGRESS", "COMPLETED");
         try {
             manager.updateStatus(id, IncidentStatus.valueOf(next), staff.get(number - 1));
+            files.saveIncidents(manager);
             System.out.println(id + " is now " + next);
         } catch (IllegalArgumentException | IllegalStateException problem) {
             System.out.println(problem.getMessage());
@@ -151,7 +163,7 @@ public class Main {
                 + incident.getIncidentId() + ": " + user.canUpdate(incident));
     }
 
-    private static void report(Scanner input, IncidentManager manager) {
+    private static void report(FileManager files, Scanner input, IncidentManager manager) throws IOException {
         String animal = choose(input, "Animal type", "Bird", "Reptile", "Mammal", "Amphibian",
                 "Fish", "Invertebrate");
         String location = text(input, "Location");
@@ -164,11 +176,13 @@ public class Main {
         String contact = text(input, "Reporter contact");
         RescueIncident incident = new RescueIncident(animal, location, condition, count, danger,
                 risk, skills, equipment, contact);
-        System.out.println("Registered incident: " + manager.reportIncident(incident));
+        String id = manager.reportIncident(incident);
+        files.saveIncidents(manager);
+        System.out.println("Registered incident: " + id);
         System.out.println(incident.getSummary());
     }
 
-    private static void registerTeam(Scanner input, IncidentManager manager) {
+    private static void registerTeam(FileManager files, Scanner input, IncidentManager manager) throws IOException {
         String id = text(input, "Team ID");
         String area = text(input, "Area");
         int memberCount = positiveNumber(input, "Number of members");
@@ -183,6 +197,7 @@ public class Main {
         }
         try {
             manager.registerTeam(team);
+            files.saveTeams(manager);
             System.out.println("Registered team: " + id);
         } catch (IllegalArgumentException duplicate) {
             System.out.println(duplicate.getMessage());

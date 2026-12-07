@@ -109,4 +109,24 @@ public class RescueTeam {
     public String getTeamId() {
         return teamId;
     }
+
+    public String getAnimalCategories() {
+        return animalCategories;
+    }
+
+    public String getSkills() {
+        return skills;
+    }
+
+    public String getEquipment() {
+        return equipment;
+    }
+
+    public boolean getAvailableForDuty() {
+        return availableForDuty;
+    }
+
+    public int getMaxIncidents() {
+        return maxIncidents;
+    }
 }

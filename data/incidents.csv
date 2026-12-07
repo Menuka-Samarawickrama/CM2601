@@ -1,0 +1,5 @@
+incidentId,animal,location,condition,count,danger,risk,skills,equipment,contact,status,teamId
+R001,Bird,Colombo Fort,Injured,1,false,Medium,Handling,Carrier,Demo reporter A,ASSIGNED,T01
+R002,Reptile,Borella,Displaced,1,false,Low,Handling,None,Demo reporter B,PENDING_ASSIGNMENT,
+R003,Bird,Jaffna,Injured,1,false,Low,none,none,1234567890,PENDING_ASSIGNMENT,
+R004,Mammal,Kalubowila,Trapped,1,true,High,none,JCB,1234567890,PENDING_ASSIGNMENT,
