@@ -5,6 +5,7 @@ import java.nio.file.Path;
 import java.util.NoSuchElementException;
 import java.util.Scanner;
 import java.util.List;
+import java.util.Map;
 
 public class Main {
     public static void main(String[] args) {
@@ -33,6 +34,7 @@ public class Main {
                 System.out.println("8. Find suitable rescue teams");
                 System.out.println("9. Assign rescue team (coordinator)");
                 System.out.println("10. Update incident status\n11. Generate rescue report");
+                System.out.println("12. Find teams for all pending incidents concurrently");
                 System.out.println("0. Exit");
                 String choice = text(input, "Choice");
                 switch (choice) {
@@ -88,6 +90,9 @@ public class Main {
                         files.writeReport(report);
                         System.out.println("Saved data/rescue-report.txt");
                         break;
+                    case "12":
+                        showConcurrentMatches(manager);
+                        break;
                     case "0":
                         return;
                     default:
@@ -97,6 +102,23 @@ public class Main {
         } catch (NoSuchElementException endOfInput) {
             // Closing the console halfway through a form discards the unfinished record.
             System.out.println("Input closed.");
+        }
+    }
+
+    private static void showConcurrentMatches(IncidentManager manager) {
+        Map<String, List<RescueTeam>> results = manager.findTeamsConcurrently();
+        if (results.isEmpty()) {
+            System.out.println("No pending incidents.");
+        }
+        // The console thread prints the results so worker output never gets mixed together.
+        for (Map.Entry<String, List<RescueTeam>> entry : results.entrySet()) {
+            System.out.println("Incident " + entry.getKey());
+            if (entry.getValue().isEmpty()) {
+                System.out.println("  No suitable teams.");
+            }
+            for (RescueTeam team : entry.getValue()) {
+                System.out.println("  " + team.getTeamId() + " | " + team.getArea());
+            }
         }
     }
 

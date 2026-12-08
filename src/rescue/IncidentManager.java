@@ -2,6 +2,11 @@ package rescue;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class IncidentManager {
     // FileManager rebuilds these lists from CSV when the application starts.
@@ -11,7 +16,7 @@ public class IncidentManager {
     private final TeamMatcher matcher = new TeamMatcher();
     private long nextIncidentNumber = 1;
 
-    public String reportIncident(RescueIncident incident) {
+    public synchronized String reportIncident(RescueIncident incident) {
         String id = String.format(java.util.Locale.ROOT, "R%03d", nextIncidentNumber);
         restoreIncident(id, incident);
         return id;
@@ -70,7 +75,36 @@ public class IncidentManager {
         return matcher.findSuitable(incident, teams);
     }
 
-    public void assignTeam(String id, String teamId) {
+    // Hold the manager lock while workers read, so team loads stay consistent.
+    // Workers call the read-only matcher directly and never need the manager lock.
+    public synchronized Map<String, List<RescueTeam>> findTeamsConcurrently() {
+        List<RescueIncident> pending = listPendingByPriority();
+        Map<String, List<RescueTeam>> results = new LinkedHashMap<>();
+        if (pending.isEmpty()) {
+            return results;
+        }
+
+        ExecutorService workers = Executors.newFixedThreadPool(Math.min(4, pending.size()));
+        List<CompletableFuture<List<RescueTeam>>> searches = new ArrayList<>();
+        try {
+            // Submit every search before waiting, so several incidents can be checked together.
+            for (RescueIncident incident : pending) {
+                searches.add(CompletableFuture.supplyAsync(
+                        () -> matcher.findSuitable(incident, teams), workers));
+            }
+            CompletableFuture.allOf(searches.toArray(new CompletableFuture<?>[0])).join();
+            // Task i belongs to incident i, even when a later task finishes first.
+            for (int i = 0; i < pending.size(); i++) {
+                results.put(pending.get(i).getIncidentId(), searches.get(i).join());
+            }
+            return results;
+        } finally {
+            workers.shutdown();
+        }
+    }
+
+    // The capacity check and the assignment run together under one lock.
+    public synchronized void assignTeam(String id, String teamId) {
         RescueIncident incident = requireIncident(id);
         for (RescueTeam team : teams) {
             if (team.getTeamId().equalsIgnoreCase(teamId)) {
@@ -82,7 +116,7 @@ public class IncidentManager {
         throw new IllegalArgumentException("Team ID not found.");
     }
 
-    public void updateStatus(String id, IncidentStatus next, StaffUser actor) {
+    public synchronized void updateStatus(String id, IncidentStatus next, StaffUser actor) {
         RescueIncident incident = requireIncident(id);
         if (!actor.canUpdate(incident)) {
             throw new IllegalArgumentException("Only the coordinator or assigned team can update this incident.");
@@ -106,7 +140,7 @@ public class IncidentManager {
         return report.toString();
     }
 
-    public void registerTeam(RescueTeam team) {
+    public synchronized void registerTeam(RescueTeam team) {
         for (RescueTeam existing : teams) {
             if (existing.getTeamId().equalsIgnoreCase(team.getTeamId())) {
                 throw new IllegalArgumentException("That team ID is already registered.");
