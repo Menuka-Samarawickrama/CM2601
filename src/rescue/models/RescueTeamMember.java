@@ -1,4 +1,4 @@
-package rescue;
+package rescue.models;
 
 public class RescueTeamMember extends StaffUser {
     private final RescueTeam team;

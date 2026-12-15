@@ -1,4 +1,6 @@
-package rescue;
+package rescue.models;
+
+import rescue.exceptions.InvalidTeamException;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -11,7 +13,7 @@ public class RescueTeam {
     private final ArrayList<RescueTeamMember> members = new ArrayList<>();
     private final String animalCategories;
     private final String skills;
-    private final String equipment;
+    private final Equipment equipment;
     private final int maxIncidents;
     private final boolean availableForDuty;
     private int activeIncidents;
@@ -22,14 +24,21 @@ public class RescueTeam {
 
     public RescueTeam(String teamId, String area, String animalCategories, String skills,
                       String equipment, boolean availableForDuty, int maxIncidents) {
+        if (teamId == null || teamId.isBlank() || area == null || area.isBlank())
+            throw new InvalidTeamException("Team ID and area are required.");
+        if (animalCategories == null) throw new InvalidTeamException("Animal categories are required.");
+        for (String animal : animalCategories.split(",", -1)) {
+            if (!Animal.validType(animal.trim()))
+                throw new InvalidTeamException("Unknown animal category: " + animal);
+        }
         if (maxIncidents < 1) {
-            throw new IllegalArgumentException("Capacity must be at least 1.");
+            throw new InvalidTeamException("Capacity must be at least 1.");
         }
         this.teamId = teamId;
         this.area = area;
         this.animalCategories = animalCategories;
-        this.skills = skills;
-        this.equipment = equipment;
+        this.skills = RequirementList.validate(skills, "Skills");
+        this.equipment = new Equipment(equipment);
         this.availableForDuty = availableForDuty;
         this.maxIncidents = maxIncidents;
     }
@@ -64,7 +73,11 @@ public class RescueTeam {
         return availableForDuty && activeIncidents < maxIncidents
                 && items(animalCategories).contains(incident.getAnimalType().toLowerCase(Locale.ROOT))
                 && items(skills).containsAll(items(incident.getRequiredSkills()))
-                && items(equipment).containsAll(items(incident.getRequiredEquipment()));
+                && hasEquipment(incident);
+    }
+
+    boolean hasEquipment(RescueIncident incident) {
+        return equipment.covers(incident.equipmentNeeded());
     }
 
     void releaseSlot() {
@@ -119,7 +132,7 @@ public class RescueTeam {
     }
 
     public String getEquipment() {
-        return equipment;
+        return equipment.toString();
     }
 
     public boolean getAvailableForDuty() {

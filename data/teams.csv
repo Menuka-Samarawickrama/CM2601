@@ -1,2 +1,21 @@
 teamId,area,animals,skills,equipment,onDuty,capacity,memberIds,memberNames
 T01,Colombo,Bird,Handling,Carrier,true,1,M01,Ravi
+T02,Borella,Reptile,"Handling,Transport",Snake hook,true,3,M02,Nila
+T03,Kandy,Mammal,"Handling,Transport",Crate,true,1,M03,Asha
+T04,Galle,Amphibian,"Handling,Transport",Ventilated box,true,2,M04,Dev
+T05,Matara,Fish,"Handling,Transport",Water tank,true,3,M05,Imani
+T06,Jaffna,Invertebrate,"Handling,Transport",Mesh box,true,1,M06,Arun
+T07,Negombo,Bird,"Handling,Transport",Carrier,true,2,M07,Rani
+T08,Kotte,Reptile,"Handling,Transport",Snake hook,true,3,M08,Naveen
+T09,Kurunegala,Mammal,"Handling,Transport",Crate,true,1,M09,Maya
+T10,Gampaha,Amphibian,"Handling,Transport",Ventilated box,true,2,M10,Kavi
+T11,Batticaloa,Fish,"Handling,Transport",Water tank,true,3,M11,Sara
+T12,Ratnapura,Invertebrate,"Handling,Transport",Mesh box,true,1,M12,Amila
+T13,Badulla,Bird,"Handling,Transport",Carrier,true,2,M13,Ruwan
+T14,Kalutara,Reptile,"Handling,Transport",Snake hook,true,3,M14,Thara
+T15,Homagama,Mammal,"Handling,Transport",Crate,true,1,M15,Ishan
+T16,Panadura,Amphibian,"Handling,Transport",Ventilated box,true,2,M16,Malini
+T17,Dehiwala,Fish,"Handling,Transport",Water tank,true,3,M17,Sahan
+T18,Moratuwa,Invertebrate,"Handling,Transport",Mesh box,false,1,M18,Lila
+T19,Dambulla,Bird,"Handling,Transport",Carrier,true,2,M19,Dilan
+T20,Chilaw,Reptile,"Handling,Transport",Snake hook,false,3,M20,Anu

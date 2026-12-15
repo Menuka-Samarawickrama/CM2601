@@ -1,4 +1,12 @@
-package rescue;
+package rescue.managers;
+
+import rescue.models.IncidentStatus;
+import rescue.models.RescueIncident;
+import rescue.models.RescueTeam;
+import rescue.models.RescueTeamMember;
+
+import rescue.exceptions.InvalidCsvException;
+import rescue.exceptions.RecordFileException;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -40,9 +48,6 @@ public class FileManager {
         });
         readRows("incidents.csv", INCIDENT_HEADER, row -> {
             String animal = row.get(1);
-            if (!List.of("Bird","Reptile","Mammal","Amphibian","Fish","Invertebrate").contains(animal)) {
-                throw new IllegalArgumentException("Unknown animal type: " + animal);
-            }
             RescueIncident incident = new RescueIncident(animal, row.get(2), row.get(3),
                     Integer.parseInt(row.get(4)), yesOrNo(row.get(5)), row.get(6), row.get(7),
                     row.get(8), row.get(9));
@@ -65,9 +70,14 @@ public class FileManager {
 
     private void readRows(String name, String header, java.util.function.Consumer<List<String>> load)
             throws IOException {
-        List<String> lines = Files.readAllLines(directory.resolve(name));
+        List<String> lines;
+        try {
+            lines = Files.readAllLines(directory.resolve(name));
+        } catch (IOException error) {
+            throw new RecordFileException("Cannot read " + name, error);
+        }
         if (lines.isEmpty() || !lines.get(0).equals(header)) {
-            throw new IOException(name + ": missing or incorrect header.");
+            throw new InvalidCsvException(name + ": missing or incorrect header.");
         }
         int width = header.split(",").length;
         for (int i = 1; i < lines.size(); i++) {
@@ -82,7 +92,7 @@ public class FileManager {
                 }
                 load.accept(fields);
             } catch (IllegalArgumentException | IllegalStateException error) {
-                throw new IOException(name + ", line " + (i + 1) + ": " + error.getMessage(), error);
+                throw new InvalidCsvException(name + ", line " + (i + 1) + ": " + error.getMessage(), error);
             }
         }
     }
@@ -122,14 +132,18 @@ public class FileManager {
     }
 
     private void write(String name, List<String> lines) throws IOException {
-        // Finish writing a temporary file before replacing the previous complete file.
-        Path temp = Files.createTempFile(directory, "rescue-", ".tmp");
         try {
-            Files.write(temp, lines);
-            Files.move(temp, directory.resolve(name), StandardCopyOption.ATOMIC_MOVE,
-                    StandardCopyOption.REPLACE_EXISTING);
-        } finally {
-            Files.deleteIfExists(temp);
+            // Finish writing a temporary file before replacing the previous complete file.
+            Path temp = Files.createTempFile(directory, "rescue-", ".tmp");
+            try {
+                Files.write(temp, lines);
+                Files.move(temp, directory.resolve(name), StandardCopyOption.ATOMIC_MOVE,
+                        StandardCopyOption.REPLACE_EXISTING);
+            } finally {
+                Files.deleteIfExists(temp);
+            }
+        } catch (IOException error) {
+            throw new RecordFileException("Cannot write " + name + ": " + error.getMessage(), error);
         }
     }
 

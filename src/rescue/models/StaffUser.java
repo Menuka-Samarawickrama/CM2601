@@ -1,4 +1,4 @@
-package rescue;
+package rescue.models;
 
 public abstract class StaffUser {
     private final String userId;

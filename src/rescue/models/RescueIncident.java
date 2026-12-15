@@ -1,16 +1,20 @@
-package rescue;
+package rescue.models;
+
+import rescue.exceptions.InvalidPriorityException;
+import rescue.exceptions.MissingEquipmentException;
+import rescue.exceptions.MissingLocationException;
+import rescue.exceptions.UnavailableTeamException;
 
 public class RescueIncident {
     // The manager assigns the ID when it accepts the report.
     private String incidentId;
     private final String condition;
-    private final int animalCount;
+    private final Animal animal;
     private final boolean immediateDanger;
     private final String environmentalRisk;
     private final String requiredSkills;
-    private final String requiredEquipment;
+    private final Equipment requiredEquipment;
     private final String reporterContact;
-    private final String animalType;
     private final String location;
     private int priorityScore;
     private PriorityLevel priorityLevel;
@@ -25,22 +29,25 @@ public class RescueIncident {
     public RescueIncident(String animalType, String location, String condition, int animalCount,
                          boolean immediateDanger, String environmentalRisk, String requiredSkills,
                          String requiredEquipment, String reporterContact) {
-        if (animalCount < 1) {
-            throw new IllegalArgumentException("Animal count must be at least 1.");
-        }
+        if (location == null || location.isBlank()) throw new MissingLocationException("Location is required.");
+        if (reporterContact == null || reporterContact.isBlank())
+            throw new IllegalArgumentException("Reporter contact is required.");
+        if (condition == null || !java.util.List.of("Injured", "Trapped", "Displaced", "Abandoned").contains(condition))
+            throw new InvalidPriorityException("Unknown condition.");
+        if (environmentalRisk == null || !java.util.List.of("Low", "Medium", "High").contains(environmentalRisk))
+            throw new InvalidPriorityException("Unknown environmental risk.");
         this.condition = condition;
-        this.animalCount = animalCount;
+        this.animal = new Animal(animalType, animalCount);
         this.immediateDanger = immediateDanger;
         this.environmentalRisk = environmentalRisk;
-        this.requiredSkills = requiredSkills;
-        this.requiredEquipment = requiredEquipment;
+        this.requiredSkills = RequirementList.validate(requiredSkills, "Skills");
+        this.requiredEquipment = new Equipment(requiredEquipment);
         this.reporterContact = reporterContact;
-        this.animalType = animalType;
         this.location = location;
         status = IncidentStatus.PENDING_ASSIGNMENT;
     }
 
-    void registerWithId(String id) {
+    public void registerWithId(String id) {
         if (incidentId != null || id == null || id.isBlank()) {
             throw new IllegalArgumentException("A report needs one permanent ID.");
         }
@@ -61,7 +68,7 @@ public class RescueIncident {
     }
 
     public int getAnimalCount() {
-        return animalCount;
+        return animal.count();
     }
 
     public boolean isImmediateDanger() {
@@ -77,7 +84,7 @@ public class RescueIncident {
     }
 
     public String getAnimalType() {
-        return animalType;
+        return animal.type();
     }
 
     public String getLocation() {
@@ -89,10 +96,12 @@ public class RescueIncident {
     }
 
     public String getRequiredEquipment() {
-        return requiredEquipment;
+        return requiredEquipment.toString();
     }
 
-    void restoreAssignment(IncidentStatus savedStatus, RescueTeam team) {
+    Equipment equipmentNeeded() { return requiredEquipment; }
+
+    public void restoreAssignment(IncidentStatus savedStatus, RescueTeam team) {
         // A finished rescue keeps its team reference but uses no active slot.
         if ((savedStatus == IncidentStatus.PENDING_ASSIGNMENT) != (team == null)) {
             throw new IllegalArgumentException("Assignment and incident status disagree.");
@@ -104,7 +113,7 @@ public class RescueIncident {
         status = savedStatus;
     }
 
-    void changeStatus(IncidentStatus next) {
+    public void changeStatus(IncidentStatus next) {
         if (status == IncidentStatus.ASSIGNED && next == IncidentStatus.IN_PROGRESS) {
             status = next;
         } else if (status == IncidentStatus.IN_PROGRESS && next == IncidentStatus.COMPLETED) {
@@ -117,7 +126,7 @@ public class RescueIncident {
     }
 
     public String getDetails() {
-        return getSummary() + "\nCondition: " + condition + " | Animals: " + animalCount
+        return getSummary() + "\nCondition: " + condition + " | Animals: " + animal.count()
                 + " | Immediate danger: " + immediateDanger + " | Risk: " + environmentalRisk
                 + "\nSkills: " + requiredSkills + " | Equipment: " + requiredEquipment
                 + " | Reporter contact: " + reporterContact;
@@ -127,6 +136,10 @@ public class RescueIncident {
         if (team == null || status != IncidentStatus.PENDING_ASSIGNMENT) {
             throw new IllegalStateException("Assignment needs a team and a pending incident.");
         }
+        if (!team.getAvailableForDuty() || team.getActiveIncidents() >= team.getMaxIncidents())
+            throw new UnavailableTeamException("Team is unavailable or at capacity.");
+        if (!team.hasEquipment(this))
+            throw new MissingEquipmentException("Team lacks the required equipment.");
         if (!team.accepts(this)) {
             throw new IllegalArgumentException("Team is unavailable, full or missing a requirement.");
         }
@@ -145,7 +158,7 @@ public class RescueIncident {
     }
 
     public String getSummary() {
-        return incidentId + " | " + animalType + " | " + location + " | " + status
+        return incidentId + " | " + animal.type() + " | " + location + " | " + status
                 + " | Priority: " + priorityLevel + " (" + priorityScore + ")"
                 + " | Team: " + (assignedTeam == null ? "Unassigned" : assignedTeam.getTeamId());
     }

@@ -1,4 +1,12 @@
-package rescue;
+package rescue.managers;
+
+import rescue.models.IncidentStatus;
+import rescue.models.RescueIncident;
+import rescue.models.RescueTeam;
+import rescue.models.StaffUser;
+
+import rescue.exceptions.DuplicateIncidentIdException;
+import rescue.exceptions.InvalidTeamException;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -22,22 +30,61 @@ public class IncidentManager {
         return id;
     }
 
+    private record PreparedReport(String id, RescueIncident incident, int score) {}
+
+    // Workers prepare each incoming report independently. Publish the entire batch only
+    // after every score is ready, so a worker failure cannot leave a partial intake.
+    public synchronized List<String> reportConcurrently(List<RescueIncident> reports) {
+        if (reports.isEmpty()) return List.of();
+        var seen = new java.util.HashSet<RescueIncident>();
+        for (RescueIncident report : reports) {
+            if (report == null || report.getIncidentId() != null || !seen.add(report))
+                throw new DuplicateIncidentIdException("Each input must be a distinct new report.");
+        }
+        ExecutorService workers = Executors.newFixedThreadPool(Math.min(4, reports.size()));
+        try {
+            List<CompletableFuture<PreparedReport>> tasks = new ArrayList<>();
+            for (int i = 0; i < reports.size(); i++) {
+                RescueIncident report = reports.get(i);
+                long number = nextIncidentNumber + i;
+                tasks.add(CompletableFuture.supplyAsync(() -> {
+                    String id = String.format(java.util.Locale.ROOT, "R%03d", number);
+                    return new PreparedReport(id, report, calculator.calculateScore(report));
+                }, workers));
+            }
+            CompletableFuture.allOf(tasks.toArray(new CompletableFuture<?>[0])).join();
+            List<String> ids = new ArrayList<>();
+            for (CompletableFuture<PreparedReport> task : tasks) {
+                PreparedReport result = task.join();
+                storeIncident(result.id(), result.incident(), result.score());
+                ids.add(result.id());
+            }
+            return ids;
+        } finally {
+            workers.shutdown();
+        }
+    }
+
     void restoreIncident(String id, RescueIncident incident) {
-        if (!id.matches("R[0-9]{3,10}") || viewIncident(id) != null) {
+        storeIncident(id, incident, calculator.calculateScore(incident));
+    }
+
+    private void storeIncident(String id, RescueIncident incident, int score) {
+        if (viewIncident(id) != null) throw new DuplicateIncidentIdException("Duplicate incident ID: " + id);
+        if (!id.matches("R[0-9]{3,10}")) {
             throw new IllegalArgumentException("Invalid or duplicate incident ID: " + id);
         }
         long number = Long.parseLong(id.substring(1));
         if (number < 1 || !id.equals(String.format(java.util.Locale.ROOT, "R%03d", number))) {
             throw new IllegalArgumentException("Invalid incident ID: " + id);
         }
-        int score = calculator.calculateScore(incident);
         incident.registerWithId(id);
         incident.setPriority(score, calculator.classify(score));
         incidents.add(incident);
         nextIncidentNumber = Math.max(nextIncidentNumber, number + 1);
     }
 
-    public ArrayList<RescueIncident> listPendingByPriority() {
+    public synchronized ArrayList<RescueIncident> listPendingByPriority() {
         ArrayList<RescueIncident> pending = new ArrayList<>();
         for (RescueIncident incident : incidents) {
             if (incident.getStatus() == IncidentStatus.PENDING_ASSIGNMENT) {
@@ -50,7 +97,7 @@ public class IncidentManager {
         return pending;
     }
 
-    public RescueIncident viewIncident(String id) {
+    public synchronized RescueIncident viewIncident(String id) {
         for (RescueIncident incident : incidents) {
             if (incident.getIncidentId().equalsIgnoreCase(id)) {
                 return incident;
@@ -67,7 +114,7 @@ public class IncidentManager {
         return incident;
     }
 
-    public List<RescueTeam> findSuitableRescueTeams(String id) {
+    public synchronized List<RescueTeam> findSuitableRescueTeams(String id) {
         RescueIncident incident = requireIncident(id);
         if (incident.getStatus() != IncidentStatus.PENDING_ASSIGNMENT) {
             throw new IllegalStateException("Only pending incidents need an assignment.");
@@ -124,7 +171,7 @@ public class IncidentManager {
         incident.changeStatus(next);
     }
 
-    public String generateRescueReport() {
+    public synchronized String generateRescueReport() {
         StringBuilder report = new StringBuilder("Rescue report");
         for (IncidentStatus status : IncidentStatus.values()) {
             report.append("\n").append(status);
@@ -143,18 +190,18 @@ public class IncidentManager {
     public synchronized void registerTeam(RescueTeam team) {
         for (RescueTeam existing : teams) {
             if (existing.getTeamId().equalsIgnoreCase(team.getTeamId())) {
-                throw new IllegalArgumentException("That team ID is already registered.");
+                throw new InvalidTeamException("That team ID is already registered.");
             }
         }
         teams.add(team);
     }
 
     // The menu can display the records without adding to the manager's own lists.
-    public ArrayList<RescueIncident> getIncidents() {
+    public synchronized ArrayList<RescueIncident> getIncidents() {
         return new ArrayList<>(incidents);
     }
 
-    public ArrayList<RescueTeam> getTeams() {
+    public synchronized ArrayList<RescueTeam> getTeams() {
         return new ArrayList<>(teams);
     }
 }

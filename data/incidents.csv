@@ -1,5 +1,21 @@
 incidentId,animal,location,condition,count,danger,risk,skills,equipment,contact,status,teamId
 R001,Bird,Colombo Fort,Injured,1,false,Medium,Handling,Carrier,Demo reporter A,ASSIGNED,T01
 R002,Reptile,Borella,Displaced,1,false,Low,Handling,None,Demo reporter B,PENDING_ASSIGNMENT,
-R003,Bird,Jaffna,Injured,1,false,Low,none,none,1234567890,PENDING_ASSIGNMENT,
-R004,Mammal,Kalubowila,Trapped,1,true,High,none,JCB,1234567890,PENDING_ASSIGNMENT,
+R003,Mammal,Kandy bridge,Abandoned,1,true,Low,Handling,Crate,Demo reporter 03,IN_PROGRESS,T03
+R004,Amphibian,Galle market,Injured,2,false,Medium,Handling,Ventilated box,Demo reporter 04,PENDING_ASSIGNMENT,
+R005,Fish,Matara station,Trapped,3,false,High,Handling,Water tank,Demo reporter 05,COMPLETED,T05
+R006,Invertebrate,Jaffna park,Displaced,1,true,Low,Handling,Mesh box,Demo reporter 06,ASSIGNED,T06
+R007,Bird,Negombo bridge,Abandoned,2,false,Medium,Handling,Carrier,Demo reporter 07,IN_PROGRESS,T07
+R008,Reptile,Kotte market,Injured,3,false,High,Handling,Snake hook,Demo reporter 08,PENDING_ASSIGNMENT,
+R009,Mammal,Kurunegala station,Trapped,1,true,Low,Handling,Crate,Demo reporter 09,COMPLETED,T09
+R010,Amphibian,Gampaha park,Displaced,2,false,Medium,Handling,Ventilated box,Demo reporter 10,ASSIGNED,T10
+R011,Fish,Batticaloa bridge,Abandoned,3,false,High,Handling,Water tank,Demo reporter 11,IN_PROGRESS,T11
+R012,Invertebrate,Ratnapura market,Injured,1,true,Low,Handling,Mesh box,Demo reporter 12,PENDING_ASSIGNMENT,
+R013,Bird,Badulla station,Trapped,2,false,Medium,Handling,Carrier,Demo reporter 13,COMPLETED,T13
+R014,Reptile,Kalutara park,Displaced,3,false,High,Handling,Snake hook,Demo reporter 14,ASSIGNED,T14
+R015,Mammal,Homagama bridge,Abandoned,1,true,Low,Handling,Crate,Demo reporter 15,IN_PROGRESS,T15
+R016,Amphibian,Panadura market,Injured,2,false,Medium,Handling,Ventilated box,Demo reporter 16,PENDING_ASSIGNMENT,
+R017,Fish,Dehiwala station,Trapped,3,false,High,Handling,Water tank,Demo reporter 17,COMPLETED,T17
+R018,Invertebrate,Moratuwa park,Displaced,1,true,Low,Handling,Mesh box,Demo reporter 18,PENDING_ASSIGNMENT,
+R019,Bird,Dambulla bridge,Abandoned,2,false,Medium,Handling,Carrier,Demo reporter 19,IN_PROGRESS,T19
+R020,Reptile,Chilaw market,Injured,3,false,High,Handling,Snake hook,Demo reporter 20,PENDING_ASSIGNMENT,
